@@ -1,0 +1,28 @@
+{
+  "name": "hwaro-samjung",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
+    "test": "vitest run tests/unit.test.ts",
+    "test:browser": "npm run stage:pages-test && playwright test",
+    "stage:pages-test": "mkdir -p .pages-test/hwaro-samjung && cp -R dist/. .pages-test/hwaro-samjung/"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "eslint": "9.39.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
+  },
+  "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "5.3.1"
+  }
+}
