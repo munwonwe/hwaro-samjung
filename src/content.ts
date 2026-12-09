@@ -1,9 +1,5 @@
 import {pair} from './data'
 
-export const nav = [
-  ['home', 'HOME', '홈'], ['brand', 'BRAND', '브랜드'], ['signature', 'SIGNATURE', '시그니처'],
-  ['menu', 'MENU', '메뉴'], ['team', 'TEAM', '팀'], ['gallery', 'GALLERY', '갤러리'],
-] as const
 export const principles = [
   ['grill', pair('불을 이해하다.', 'Understand the fire.'), pair('숯의 열과 재료의 결을 읽어 가장 맛있는 순간에 멈춥니다.', 'Read the heat and the grain, then stop at the moment that tastes best.')],
   ['belly', pair('맛을 설계하다.', 'Build the flavor.'), pair('고기마다 다른 온도와 소스를 만나도록 한 점 한 점 설계합니다.', 'Each cut meets its own heat and its own sauce.')],

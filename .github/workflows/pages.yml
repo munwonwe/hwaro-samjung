@@ -34,6 +34,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: validate
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       pages: write
       id-token: write
@@ -47,3 +49,30 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/deploy-pages@v4
         id: deployment
+
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      HWARO_TEST_ORIGIN: ${{ needs.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Wait for the public page
+        run: |
+          for attempt in {1..8}; do
+            if curl -fsS --max-time 10 "${HWARO_TEST_ORIGIN%/}/brand/" -o "$RUNNER_TEMP/hwaro-brand.html" &&
+               grep -Fq 'data-page="brand"' "$RUNNER_TEMP/hwaro-brand.html"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Verify routes, menu and reservation on GitHub Pages
+        run: npx playwright test --grep 'serves all seven|navigates, translates|calculates, validates'

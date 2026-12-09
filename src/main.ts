@@ -3,8 +3,11 @@ import './style.css'
 import {artworkSource, concept, cuts, demo, founders, gallery, menu, sauces, type MenuItem} from './data'
 import {calculate, filterMenu, localDate, times, validGuests} from './model'
 import {asset, html, img, views} from './ui'
+import {readEstimate} from './estimate-state'
+import {pageTitle, pageUrl, type Page} from './site'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
+const page = app.dataset.page as Page
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const read = (area: 'localStorage' | 'sessionStorage', key: string) => {
   try { return window[area].getItem(key) } catch { return null }
@@ -12,12 +15,20 @@ const read = (area: 'localStorage' | 'sessionStorage', key: string) => {
 const write = (area: 'localStorage' | 'sessionStorage', key: string, value: string) => {
   try { window[area].setItem(key,value) } catch { /* optional persistence */ }
 }
-let lang: 0 | 1 = read('localStorage','hwaro-lang') === 'en' ? 1 : 0
+const storedLanguage = (): 0 | 1 => read('localStorage','hwaro-lang') === 'en' ? 1 : 0
+const storedFavorites = () => {
+  const ids = (read('localStorage','hwaro-favorites') ?? '').split(',')
+  return new Set(menu.filter(item => ids.includes(item.id)).map(item => item.id))
+}
+const storedEstimate = () => readEstimate(read('sessionStorage','hwaro-estimate'))
+let lang = storedLanguage()
 let view = views(lang)
-const favoriteIds = (read('localStorage','hwaro-favorites') ?? '').split(',')
-const favorites = new Set(menu.filter(item => favoriteIds.includes(item.id)).map(item => item.id))
-const order = new Map<string, number>()
-let guests = 2
+let favorites = storedFavorites()
+let {order, guests} = storedEstimate()
+
+function saveEstimate() {
+  write('sessionStorage','hwaro-estimate',JSON.stringify({items:[...order], guests}))
+}
 let category = 0
 let query = ''
 let mode = 'all'
@@ -25,8 +36,6 @@ let galleryCategory = 0
 let galleryIndex = 0
 let animal = 0
 let cutIndex = 0
-let reservationOrder = new Map<string, number>()
-let observer: IntersectionObserver | undefined
 let revealObserver: IntersectionObserver | undefined
 let introTimer: number | undefined
 let lightboxStart: number | undefined
@@ -58,7 +67,7 @@ function renderOrder() {
 }
 function renderReservationSelection() {
   const {w,t,money} = view
-  byId('reservation-selection').textContent = reservationOrder.size ? `${w('계산기에서 선택한 메뉴','From your estimate')}: ${menu.filter(item => reservationOrder.has(item.id)).map(item => t(item.name)+' × '+reservationOrder.get(item.id)).join(', ')} (${money(calculate(reservationOrder,1).total)})` : ''
+  byId('reservation-selection').textContent = order.size ? `${w('계산기에서 선택한 메뉴','From your estimate')}: ${menu.filter(item => order.has(item.id)).map(item => t(item.name)+' × '+order.get(item.id)).join(', ')} (${money(calculate(order,1).total)})` : ''
 }
 function renderGallery() {
   update('gallery-filter',view.galleryButtons(galleryCategory))
@@ -85,39 +94,35 @@ function renderPage(usePrerendered = false) {
   const fields = form ? new FormData(form) : null
   const sauceChoice = byId<HTMLSelectElement>('sauce-select')?.value
   document.documentElement.lang = lang ? 'en' : 'ko'
-  document.title = view.w('화로삼중 | HWARO SAMJUNG','Hwaro Samjung | Premium Charcoal Dining')
-  if (!usePrerendered || lang || !byId('home')) app.innerHTML = view.page()
-  byId<HTMLFormElement>('reservation-form').querySelector<HTMLInputElement>('[name="date"]')!.min = localDate()
-  byId<HTMLInputElement>('menu-search').value = query
-  byId<HTMLInputElement>('guest-count').value = Number.isFinite(guests) ? String(guests) : ''
-  if (sauceChoice) byId<HTMLSelectElement>('sauce-select').value = sauceChoice
-  if (fields) for (const [name,value] of fields) {
-    const field = byId<HTMLFormElement>('reservation-form').elements.namedItem(name)
-    if (field instanceof HTMLElement && 'value' in field) field.value = String(value)
+  document.title = pageTitle(page, lang)
+  if (!usePrerendered || lang) app.innerHTML = view.page(page)
+
+  if (page === 'menu') {
+    byId<HTMLInputElement>('menu-search').value = query
+    byId<HTMLInputElement>('guest-count').value = Number.isFinite(guests) ? String(guests) : ''
+    renderMenu()
+    renderOrder()
+    renderCut()
   }
-  renderMenu()
-  renderOrder()
-  renderGallery()
-  renderCut()
-  renderSauce()
-  renderReservationSelection()
+  if (page === 'signature') {
+    if (sauceChoice) byId<HTMLSelectElement>('sauce-select').value = sauceChoice
+    renderSauce()
+  }
+  if (page === 'store') renderGallery()
+  if (page === 'reservation') {
+    const form = byId<HTMLFormElement>('reservation-form')
+    form.querySelector<HTMLInputElement>('[name="date"]')!.min = localDate()
+    form.querySelector<HTMLInputElement>('[name="guests"]')!.value = String(validGuests(guests) ? guests : 2)
+    if (fields) for (const [name,value] of fields) {
+      const field = form.elements.namedItem(name)
+      if (field instanceof HTMLElement && 'value' in field) field.value = String(value)
+    }
+    renderReservationSelection()
+  }
   observe()
 }
 function observe() {
-  observer?.disconnect()
   revealObserver?.disconnect()
-  observer = new IntersectionObserver(entries => {
-    const visible = entries.find(entry => entry.isIntersecting)
-    if (!visible) return
-    for (const link of document.querySelectorAll<HTMLAnchorElement>('#navigation a')) {
-      if (link.hash === '#' + visible.target.id) link.setAttribute('aria-current','location')
-      else link.removeAttribute('aria-current')
-    }
-  },{rootMargin:'-15% 0px -65% 0px'})
-  for (const link of document.querySelectorAll<HTMLAnchorElement>('#navigation a')) {
-    const target = byId(link.hash.slice(1))
-    if (target) observer.observe(target)
-  }
   if (!reduced.matches) {
     revealObserver = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) {
@@ -131,7 +136,7 @@ function observe() {
 }
 function onScroll() {
   document.querySelector('.top')?.classList.toggle('scrolled',scrollY > 28)
-  if (!reduced.matches && scrollY < innerHeight) byId('home').style.setProperty('--scroll',String(scrollY * .14) + 'px')
+  if (page === 'home' && !reduced.matches && scrollY < innerHeight) byId('home').style.setProperty('--scroll',String(scrollY * .14) + 'px')
 }
 
 function showDialog(title: string, content: string, isLightbox = false) {
@@ -166,7 +171,8 @@ function changeOrder(id: string, delta: number) {
   const quantity = Math.max(0,Math.min(99,(order.get(id) ?? 0) + delta))
   if (!quantity) order.delete(id)
   else if (itemById(id)) order.set(id,quantity)
-  renderOrder()
+  saveEstimate()
+  if (page === 'menu') renderOrder()
 }
 function submitReservation(form: HTMLFormElement) {
   const {t,w} = view
@@ -203,7 +209,8 @@ function restoreControl(action: string, id: string) {
   app.querySelector<HTMLElement>(`[data-action="${action}"][data-id="${id}"]`)?.focus({preventScroll:true})
 }
 renderPage(true)
-if (!reduced.matches && !read('sessionStorage','hwaro-intro')) {
+if (page === 'home' && !reduced.matches && !read('sessionStorage','hwaro-intro')) {
+  write('sessionStorage','hwaro-intro','seen')
   app.insertAdjacentHTML('beforeend',view.intro())
   const intro = byId<HTMLDialogElement>('intro')
   intro.showModal()
@@ -212,6 +219,29 @@ if (!reduced.matches && !read('sessionStorage','hwaro-intro')) {
 }
 
 window.addEventListener('scroll',onScroll,{passive:true})
+window.addEventListener('pageshow',event => {
+  if (!event.persisted) return
+  const previousGuests = guests
+  const estimate = storedEstimate()
+  order = estimate.order
+  guests = estimate.guests
+  favorites = storedFavorites()
+  const restoredLang = storedLanguage()
+  if (lang !== restoredLang) {
+    lang = restoredLang
+    view = views(lang)
+    renderPage()
+  } else if (page === 'menu') {
+    byId<HTMLInputElement>('guest-count').value = String(guests)
+    renderMenu()
+    renderOrder()
+  }
+  if (page === 'reservation') {
+    const field = byId<HTMLFormElement>('reservation-form').querySelector<HTMLInputElement>('[name="guests"]')!
+    if (Number(field.value) === previousGuests) field.value = String(guests)
+    renderReservationSelection()
+  }
+})
 function usePlaceholder(image: HTMLImageElement) {
   if (!image.src.endsWith('/placeholder.svg')) {
     image.parentElement?.querySelectorAll('source').forEach(source => source.remove())
@@ -259,7 +289,7 @@ app.addEventListener('submit',event => {
 app.addEventListener('input',event => {
   const target = event.target
   if (target instanceof HTMLInputElement && target.id === 'menu-search') { query = target.value; renderMenu() }
-  if (target instanceof HTMLInputElement && target.id === 'guest-count') { guests = target.valueAsNumber; renderOrder() }
+  if (target instanceof HTMLInputElement && target.id === 'guest-count') { guests = target.valueAsNumber; saveEstimate(); renderOrder() }
   if (target instanceof HTMLSelectElement && target.id === 'sauce-select') renderSauce()
 })
 app.addEventListener('click',event => {
@@ -305,21 +335,14 @@ app.addEventListener('click',event => {
       else if (!target.isConnected) byId('order-lines').querySelector<HTMLElement>(`[data-action="add"][data-id="${id}"]`)?.focus({preventScroll:true})
       break
     case 'minus': changeOrder(id,-1); restoreControl(action,id); break
-    case 'remove': order.delete(id); renderOrder(); byId('estimate-menu').focus({preventScroll:true}); break
+    case 'remove': order.delete(id); saveEstimate(); renderOrder(); byId('estimate-menu').focus({preventScroll:true}); break
     case 'recommend':
       for (const item of menu.filter(item => item.recommended && item.id !== 'triple')) order.set(item.id,Math.min(99,(order.get(item.id) ?? 0)+1))
+      saveEstimate()
       renderOrder()
       break
-    case 'order-reset': order.clear(); renderOrder(); break
-    case 'transfer': {
-      reservationOrder = new Map(order)
-      const field = byId<HTMLFormElement>('reservation-form').elements.namedItem('guests') as HTMLInputElement
-      if (validGuests(guests)) field.value = String(guests)
-      renderReservationSelection()
-      location.hash = 'reservation'
-      byId<HTMLFormElement>('reservation-form').querySelector('input')?.focus({preventScroll:true})
-      break
-    }
+    case 'order-reset': order.clear(); saveEstimate(); renderOrder(); break
+    case 'transfer': location.assign(pageUrl('reservation')); break
     case 'animal': animal = index; cutIndex = cuts.findIndex(cut => cut.animal === animal); renderCut(); restoreControl(action,id); break
     case 'cut': cutIndex = index; renderCut(); restoreControl(action,id); break
     case 'founder': founderDetail(index); break

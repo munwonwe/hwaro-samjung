@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {menu} from '../src/data'
+import {readEstimate} from '../src/estimate-state'
 import {calculate, filterMenu, formatWon, localDate, validGuests} from '../src/model'
 
 describe('menu and estimate', () => {
@@ -18,6 +19,11 @@ describe('menu and estimate', () => {
     expect(calculate(new Map([['belly',1]]),0).perGuest).toBeNull()
     expect(formatWon(49000,0)).toBe('49,000원')
     expect(formatWon(49000,1)).toBe('₩49,000')
+  })
+  it('restores an estimate while rejecting malformed state and unavailable items', () => {
+    expect(readEstimate('invalid')).toEqual({order:new Map(),guests:2})
+    const stored = JSON.stringify({guests:3,items:[['belly',2],['gone',1],['eggs',100],['soda',0.5]]})
+    expect(readEstimate(stored)).toEqual({order:new Map([['belly',2]]),guests:3})
   })
   it('validates guest counts and formats a local date', () => {
     expect([0,1,12,13,1.5,NaN].map(validGuests)).toEqual([false,true,true,false,false,false])
