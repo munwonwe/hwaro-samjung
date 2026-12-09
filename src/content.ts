@@ -6,9 +6,9 @@ export const principles = [
   ['dining', pair('사람을 연결하다.', 'Bring people together.'), pair('서로의 이야기에 집중할 수 있도록 불 앞의 수고를 덜어드립니다.', 'We take care of the grill so you can stay with the conversation.')],
 ] as const
 export const courses = [
-  ['順火', 'belly', pair('순화', 'Sunhwa'), pair('숙성 꽃삼겹', 'Aged pork belly'), pair('숯불 그릴링', 'Charcoal grilling')],
-  ['深火', 'neck', pair('심화', 'Simhwa'), pair('프리미엄 목살', 'Premium pork neck'), pair('직화 시어링과 간접열 마무리', 'Direct sear, indirect finish')],
-  ['精火', 'ribs', pair('정화', 'Jeonghwa'), pair('특선 꽃갈비살', 'Marbled short rib'), pair('숯불과 된장 허브 버터', 'Charcoal and doenjang herb butter')],
+  ['順火', 'belly-premium', pair('순화', 'Sunhwa'), pair('숙성 꽃삼겹', 'Aged pork belly'), pair('숯불 그릴링', 'Charcoal grilling'), pair('첫 점은 그대로, 다음 점은 숯향 소금을 살짝 찍어 지방의 단맛을 비교해 보세요.', 'Try the first bite plain, then add a pinch of charcoal salt to bring out the sweet rendered fat.')],
+  ['深火', 'neck-premium', pair('심화', 'Simhwa'), pair('프리미엄 목살', 'Premium pork neck'), pair('직화 시어링과 간접열 마무리', 'Direct sear, indirect finish'), pair('목살 한쪽에 청양 유자장을 조금 얹어 육즙 뒤에 오는 산미를 느껴보세요.', 'Try a little chili yuja on one edge of the pork neck and let the acidity follow the savory juices.')],
+  ['精火', 'ribs-premium', pair('정화', 'Jeonghwa'), pair('특선 꽃갈비살', 'Marbled short rib'), pair('숯불과 된장 허브 버터', 'Charcoal and doenjang herb butter'), pair('따뜻할 때 버터를 가볍게 입혀 꽃갈비살의 깊은 풍미로 코스를 마무리합니다.', 'Coat the warm short rib lightly in herb butter for a deeply savory last bite.')],
 ] as const
 export const steps = [
   pair('고기 선택', 'Selection'), pair('저온 숙성', 'Cool aging'), pair('숯불 직화', 'Charcoal grilling'),
@@ -23,7 +23,7 @@ export const advantages = [
   [pair('편안한 프리미엄', 'Considered hospitality'), pair('친구, 연인, 가족, 동료 모두 편히 머물도록 공간을 구상했습니다.', 'A warm room for friends, couples, families and colleagues.')],
 ] as const
 export const spaces = [
-  ['dining', pair('메인 다이닝', 'Main dining'), pair('화로를 중심으로 펼쳐지는 따뜻한 테이블.', 'Warm tables set around the hearth.')],
+  ['dining-portrait', pair('메인 다이닝', 'Main dining'), pair('화로를 중심으로 펼쳐지는 따뜻한 테이블.', 'Warm tables set around the hearth.')],
   ['private', pair('프라이빗 룸', 'Private room'), pair('조용한 대화를 위한 독립 공간.', 'A dedicated room for quieter conversations.')],
   ['grill', pair('숯불 그릴링 공간', 'Charcoal grill'), pair('숯의 열기와 그릴링의 리듬이 살아 있는 곳.', 'A close look at the rhythm of the fire.')],
   ['bar', pair('바와 웨이팅 라운지', 'Bar & lounge'), pair('식사의 시작을 한 잔과 함께.', 'Begin the evening with a drink.')],

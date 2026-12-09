@@ -30,13 +30,15 @@ export default defineConfig({
           ? ['<link rel="preload" as="image" fetchpriority="high" href="%BASE_URL%images/hero.webp" media="(min-width: 701px)">',
             '<link rel="preload" as="image" fetchpriority="high" href="%BASE_URL%images/hero-mobile.webp" media="(max-width: 700px)">'].join('\n  ')
           : ''
+        const body = views(0).page(page)
+        const markup = ctx.server ? body.replaceAll(`src="${siteBase}`, 'src="/').replaceAll(`srcset="${siteBase}`, 'srcset="/') : body
         return (page === 'home' ? source : readFileSync(template, 'utf8'))
           .replaceAll('__PAGE_TITLE__', title)
           .replaceAll('__PAGE_DESCRIPTION__', html(description[0]))
           .replaceAll('__PAGE_URL__', location)
           .replace('__PAGE_IMAGE__', siteOrigin + asset('images/' + image + '.webp'))
           .replace('<!-- page-preloads -->', preloads)
-          .replace('<div id="app"></div>', () => `<div id="app" data-page="${page}">${views(0).page(page)}</div>`)
+          .replace('<div id="app"></div>', () => `<div id="app" data-page="${page}">${markup}</div>`)
       },
     },
   }],

@@ -1,4 +1,4 @@
-# 화로삼중 v1.1 · Premium Grilling & Dining
+# 화로삼중 v1.2 · Premium Edition
 
 가상의 숯불 다이닝 브랜드를 위한 독립 콘셉트 사이트입니다. 한국어와 영어를 지원하며, 예약·주문 데모는 브라우저 안에서 실행됩니다.
 
@@ -22,7 +22,7 @@ npm run test:browser
 
 ## 페이지 구성
 
-홈, 인사말(`greeting/`), 브랜드 소개(`brand/`), 시그니처(`signature/`), 메뉴(`menu/`), 매장 소개(`store/`), 예약(`reservation/`)은 각각 독립 HTML로 빌드됩니다. 공통 헤더가 현재 페이지를 표시합니다. 언어와 찜은 브라우저에, 주문 견적은 같은 탭의 세션에 저장됩니다.
+홈, 인사말(`greeting/`), 브랜드 소개(`brand/`), 시그니처(`signature/`), 메뉴(`menu/`), 매장 소개(`store/`), 예약(`reservation/`)은 각각 독립 HTML로 빌드됩니다. 공통 헤더가 현재 페이지를 표시합니다. 언어와 찜은 브라우저에, 주문 견적과 5단계 예약의 날짜·시간·좌석 선택은 같은 탭의 세션에 저장됩니다. 이름, 전화번호, 결제 정보는 받지 않습니다.
 
 ## 주요 기능
 
@@ -42,7 +42,7 @@ GitHub Pages 원본은 GitHub Actions입니다. **Build and deploy Hwaro Samjung
 
 ## 문서
 
-- [디자인 조사](docs/DESIGN_RESEARCH.md)
+- [v1.2 디자인 검토](docs/V1.2_DESIGN_REVIEW.md) · [최초 디자인 조사](docs/DESIGN_RESEARCH.md)
 - [이미지 출처](docs/IMAGE_CREDITS.md)
 - [아키텍처](docs/ARCHITECTURE.md)
 - [테스트 결과](docs/TEST_REPORT.md)

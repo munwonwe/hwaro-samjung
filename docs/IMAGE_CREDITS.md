@@ -21,3 +21,16 @@ Hero 원본은 1536×1024입니다. 보조 이미지는 생성한 이미지 시�
 Cormorant Garamond는 Fontsource에서 제공됩니다. 두 Noto 가변 폰트는 Google Fonts 원본을 프로젝트의 사용 글자로 서브셋했습니다. SIL Open Font License 전문은 `public/fonts/licenses/`에 있습니다. 원본과 생성 방법은 개발 문서에 기록했습니다.
 
 이 클라우드 환경에서 OpenAI 이용 약관 주소의 HTTPS 접속은 프록시 403으로 차단됐습니다. 출처는 사용한 생성 도구로 확인했으며, 최신 공개 이용 조건은 배포 전 연결 가능한 환경에서 검토할 항목입니다.
+
+## v1.2 전용 이미지
+
+OpenAI ImageGen으로 각 장면을 별도로 생성했습니다. 아래 WebP는 최대 1,220px 원본과 224px 메뉴판 썸네일로 압축했습니다. 삼화삼미 대표 사진은 세 코스의 고기와 소스에 초점을 맞췄으며, 코스에 포함된 계란찜과 면은 메뉴에서 각각 확인할 수 있습니다. 기존 공간과 기타 메뉴의 콘셉트 원본은 함께 보존했습니다.
+
+| 파일 | 용도 |
+| --- | --- |
+| `triple.webp` | 삼화삼미 코스 3종 및 소스, 홈·시그니처 |
+| `duet.webp`, `mixed.webp`, `platter-premium.webp` | 2인 화로 세트, 3인 모둠구이, 4인 플래터 |
+| `belly-premium.webp`, `neck-premium.webp`, `ribs-premium.webp` | 꽃삼겹, 목살, 꽃갈비살 및 코스별 사진 |
+| `steak-premium.webp`, `eggs.webp` | 화심 버터 스테이크, 트러플 계란찜 |
+| `mojito.webp`, `soda.webp` | 무알코올 유자 모히토, 탄산음료 |
+| 각 파일의 `-thumb.webp` 변형 | 27종 메뉴판에서 쓰는 작은 미리보기 |

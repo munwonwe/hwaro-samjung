@@ -1,10 +1,11 @@
 import "@fontsource-variable/cormorant-garamond";
 import './style.css'
-import {artworkSource, concept, cuts, demo, founders, gallery, menu, sauces, type MenuItem} from './data'
-import {calculate, filterMenu, localDate, times, validGuests} from './model'
+import {artworkSource, categories, concept, cuts, demo, founders, gallery, menu, pairings, sauces, type MenuItem} from './data'
+import {calculate, filterMenu, localDate, validGuests} from './model'
 import {asset, html, img, views} from './ui'
 import {readEstimate} from './estimate-state'
 import {pageTitle, pageUrl, type Page} from './site'
+import {bookingSteps, occasions, seats} from './reservation'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 const page = app.dataset.page as Page
@@ -25,6 +26,22 @@ let lang = storedLanguage()
 let view = views(lang)
 let favorites = storedFavorites()
 let {order, guests} = storedEstimate()
+const bookingKey = 'hwaro-booking'
+
+function readBooking(): {step: number, fields: Record<string, string>} {
+  try {
+    const draft = JSON.parse(read('sessionStorage',bookingKey) ?? 'null')
+    const step = Number.isInteger(draft?.step) && draft.step >= 0 && draft.step < bookingSteps.length ? draft.step : 0
+    const fields = draft?.fields && typeof draft.fields === 'object' ? draft.fields : {}
+    return {step, fields}
+  } catch {
+    return {step:0, fields:{}}
+  }
+}
+
+const draft = page === 'reservation' ? readBooking() : {step:0, fields:{}}
+let bookingStep = draft.step
+let bookingFields = draft.fields
 
 function saveEstimate() {
   write('sessionStorage','hwaro-estimate',JSON.stringify({items:[...order], guests}))
@@ -55,19 +72,101 @@ function renderMenu() {
   update('mode-filter', controls('mode',[w('전체 메뉴','Full menu'),w('추천 메뉴','Recommended'),w('찜한 메뉴','Favorites')],modeKeys.indexOf(mode)))
   const items = filterMenu(category,query,mode,favorites)
   byId('menu-count').textContent = w(`${items.length}개 메뉴`,`${items.length} items`)
-  update('menu-list',items.length ? items.map(item => menuRow(item,favorites.has(item.id))).join('') : `<p>${w('조건에 맞는 메뉴가 없습니다.','No items match these filters.')}</p>`)
+  const groups = categories.slice(1).map((name,index) => {
+    const sectionItems = category ? (category === index + 1 ? items : []) : items.filter(item => item.category === index + 1)
+    return sectionItems.length ? `<section class="menu-group"><h3>${view.t(name)}</h3><div class="menu-items">${sectionItems.map(item => menuRow(item,favorites.has(item.id))).join('')}</div></section>` : ''
+  })
+  update('menu-list',items.length ? groups.join('') : `<p>${w('조건에 맞는 메뉴가 없습니다.','No items match these filters.')}</p>`)
 }
 function renderOrder() {
   const {w,t,money} = view
-  const {total,perGuest} = calculate(order,guests)
+  const party = page === 'reservation' ? Number(bookingField('guests').value) : guests
+  const {total,perGuest} = calculate(order,party)
   const count = Array.from(order.values()).reduce((sum,quantity) => sum + quantity,0)
-  byId('estimate-count').textContent = count ? ' · ' + w(count + '개',count + ' items') : ''
+  const indicator = byId('estimate-count')
+  if (indicator) indicator.textContent = count ? ' · ' + w(count + '개',count + ' items') : ''
   update('order-lines',menu.filter(item => order.has(item.id)).map(item => `<div class="order-row"><strong>${t(item.name)}</strong><div><button class="icon-button" data-action="minus" data-id="${item.id}" aria-label="${t(item.name)} ${w('수량 감소','decrease quantity')}">−</button><span>${order.get(item.id)}</span><button class="icon-button" data-action="add" data-id="${item.id}" aria-label="${t(item.name)} ${w('수량 증가','increase quantity')}">+</button><button class="icon-button" data-action="remove" data-id="${item.id}" aria-label="${t(item.name)} ${w('삭제','remove')}">×</button></div></div>`).join('') || `<p>${w('메뉴를 추가하면 여기에 표시됩니다.','Add menu items to see them here.')}</p>`)
   update('order-total',`<p><span>${w('예상 합계','Estimated total')}</span><strong>${money(total)}</strong></p><p><span>${w('1인당 예상 금액','Per guest')}</span><strong>${perGuest === null ? '—' : money(perGuest)}</strong></p>`)
 }
-function renderReservationSelection() {
+const bookingForm = () => byId<HTMLFormElement>('reservation-form')
+const bookingField = (name: string) => bookingForm().elements.namedItem(name) as HTMLInputElement | HTMLSelectElement | RadioNodeList
+
+function saveBooking() {
+  bookingFields = Object.fromEntries([...new FormData(bookingForm())].map(([key,value]) => [key,String(value)]))
+  write('sessionStorage',bookingKey,JSON.stringify({step:bookingStep, fields:bookingFields}))
+}
+
+function renderBookingOptions() {
+  const {t,w} = view
+  const option = (item: MenuItem) => `<option value="${item.id}">${t(item.name)} · ${view.money(item.price)}</option>`
+  const saved = menu.filter(item => favorites.has(item.id))
+  update('booking-menu', `<option value="">${w('메뉴 선택','Select a dish')}</option>`
+    + (saved.length ? `<optgroup label="${w('찜한 메뉴','Favorites')}">${saved.map(option).join('')}</optgroup>` : '')
+    + `<optgroup label="${w('전체 메뉴','Full menu')}">${menu.filter(item => !favorites.has(item.id)).map(option).join('')}</optgroup>`)
+}
+
+function bookingSummary() {
   const {w,t,money} = view
-  byId('reservation-selection').textContent = order.size ? `${w('계산기에서 선택한 메뉴','From your estimate')}: ${menu.filter(item => order.has(item.id)).map(item => t(item.name)+' × '+order.get(item.id)).join(', ')} (${money(calculate(order,1).total)})` : ''
+  const seat = seats.find(option => option.id === bookingField('table').value)
+  const occasion = occasions[Number(bookingField('occasion').value)]
+  const party = Number(bookingField('guests').value)
+  const {total,perGuest} = calculate(order,party)
+  const rows = [
+    [w('방문 날짜','Date'),bookingField('date').value],
+    [w('방문 시간','Time'),bookingField('time').value],
+    [w('방문 인원','Guests'),String(party)],
+    [w('좌석 유형','Seating'),seat ? t(seat.name) : ''],
+    [w('방문 목적','Occasion'),occasion ? t(occasion) : ''],
+    [w('선택 메뉴','Selected dishes'),menu.filter(item => order.has(item.id)).map(item => t(item.name)+' × '+order.get(item.id)).join(', ') || w('선택 없음','None')],
+    [w('예상 합계','Estimated total'),money(total)],
+    [w('1인당 예상 금액','Per guest'),perGuest === null ? '—' : money(perGuest)],
+  ]
+  return `<dl class="booking-summary">${rows.map(([label,value]) => `<div><dt>${label}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>`
+}
+
+function invalidBookingStep(through: number) {
+  for (let index = 0; index <= through; index++) {
+    const fields = bookingForm().querySelectorAll<HTMLInputElement>(`[data-step="${index}"] input`)
+    if ([...fields].some(field => !field.validity.valid)) return index
+  }
+  return -1
+}
+
+function renderBookingStep(focus = false) {
+  const {w} = view
+  const form = bookingForm()
+  for (const step of form.querySelectorAll<HTMLElement>('[data-step]')) {
+    step.hidden = Number(step.dataset.step) !== bookingStep
+  }
+  for (const step of form.querySelectorAll<HTMLElement>('[data-progress]')) {
+    if (Number(step.dataset.progress) === bookingStep) step.setAttribute('aria-current','step')
+    else step.removeAttribute('aria-current')
+  }
+  form.querySelector<HTMLButtonElement>('[data-action="booking-back"]')!.hidden = !bookingStep
+  const last = bookingStep === bookingSteps.length - 1
+  byId('booking-next').textContent = last ? w('예약 체험 완료 ↗','Complete demo ↗') : w('다음 →','Continue →')
+  byId('reservation-status').textContent = ''
+  if (last) update('booking-review',bookingSummary())
+  if (focus) {
+    const active = form.querySelector<HTMLElement>('[data-step]:not([hidden]) legend')
+    active?.focus({preventScroll:true})
+    form.scrollIntoView({block:'start'})
+  }
+}
+
+function initBooking() {
+  const field = bookingField('date') as HTMLInputElement
+  field.min = localDate()
+  bookingField('guests').value = String(validGuests(guests) ? guests : 2)
+  for (const key of ['guests','date','time','table','occasion']) {
+    const value = bookingFields[key]
+    if (typeof value === 'string') bookingField(key).value = value
+  }
+  const invalid = invalidBookingStep(bookingStep - 1)
+  if (invalid >= 0) bookingStep = invalid
+  renderBookingOptions()
+  renderOrder()
+  renderBookingStep()
 }
 function renderGallery() {
   update('gallery-filter',view.galleryButtons(galleryCategory))
@@ -90,8 +189,6 @@ function renderSauce() {
   byId('sauce-result').textContent = view.w('추천 조합: ','Recommended pairing: ') + view.t(sauce.name)
 }
 function renderPage(usePrerendered = false) {
-  const form = byId<HTMLFormElement>('reservation-form')
-  const fields = form ? new FormData(form) : null
   const sauceChoice = byId<HTMLSelectElement>('sauce-select')?.value
   document.documentElement.lang = lang ? 'en' : 'ko'
   document.title = pageTitle(page, lang)
@@ -109,16 +206,7 @@ function renderPage(usePrerendered = false) {
     renderSauce()
   }
   if (page === 'store') renderGallery()
-  if (page === 'reservation') {
-    const form = byId<HTMLFormElement>('reservation-form')
-    form.querySelector<HTMLInputElement>('[name="date"]')!.min = localDate()
-    form.querySelector<HTMLInputElement>('[name="guests"]')!.value = String(validGuests(guests) ? guests : 2)
-    if (fields) for (const [name,value] of fields) {
-      const field = form.elements.namedItem(name)
-      if (field instanceof HTMLElement && 'value' in field) field.value = String(value)
-    }
-    renderReservationSelection()
-  }
+  if (page === 'reservation') initBooking()
   observe()
 }
 function observe() {
@@ -151,8 +239,9 @@ function showDialog(title: string, content: string, isLightbox = false) {
 }
 function itemDetail(item: MenuItem) {
   const {t,w,money} = view
-  const sauce = item.id === 'belly' ? 0 : item.id === 'neck' ? 1 : 2
-  showDialog(t(item.name),`<figure>${img(item.image,t(item.name))}${item.image ? `<figcaption>${t(concept)} · ${item.imageSource}</figcaption>` : ''}</figure><p>${t(item.summary)}. ${t(item.description)}</p><p><strong>${money(item.price)}</strong> · ${t(item.unit)}${item.spicy ? ' · '+w('매운맛','Spicy') : ''}</p>${item.category <= 2 ? `<p>${w('추천 사이드와 소스','Pair with')}: ${t(menu[10].name)} · ${t(sauces[sauce].name)}</p>` : ''}<p>${w('알레르기 정보는 레시피 확정 전 참고 사항입니다.','Allergen notes are provisional.') } ${t(item.allergens)}</p><button class="button primary" data-action="add" data-id="${item.id}">${w('계산기에 추가','Add to estimate')}</button><p id="detail-feedback" role="status"></p>`)
+  const pairing = pairings[item.id]
+  const pairingText = pairing ? `<p><strong>${w('추천 페어링','Suggested pairing')}</strong><br>${t(sauces[pairing.sauce].name)} · ${t(itemById(pairing.side)!.name)} · ${t(itemById(pairing.drink)!.name)}</p>` : ''
+  showDialog(t(item.name),`<figure>${img(item.image,t(item.name))}${item.image ? `<figcaption>${t(concept)} · ${item.imageSource}</figcaption>` : ''}</figure><p>${t(item.summary)}. ${t(item.description)}</p><p><strong>${money(item.price)}</strong> · ${t(item.unit)}${item.spicy ? ' · '+w('매운맛','Spicy') : ''}</p>${pairingText}<p class="concept-note">${w('가격·중량·조리법은 콘셉트 기준입니다.','Price, portion and preparation are for this dining concept.')}</p><p>${w('알레르기 정보는 레시피 확정 전 참고 사항입니다.','Allergen notes are provisional.') } ${t(item.allergens)}</p><button class="button primary" data-action="add" data-id="${item.id}">${w('계산기에 추가','Add to estimate')}</button><p id="detail-feedback" role="status"></p>`)
 }
 function showGallery(index: number, focusAction?: string) {
   const list = activeGallery()
@@ -172,24 +261,28 @@ function changeOrder(id: string, delta: number) {
   if (!quantity) order.delete(id)
   else if (itemById(id)) order.set(id,quantity)
   saveEstimate()
-  if (page === 'menu') renderOrder()
+  if (byId('order-lines')) renderOrder()
 }
-function submitReservation(form: HTMLFormElement) {
+function submitReservation() {
   const {t,w} = view
-  if (!form.reportValidity()) return
-  const values = new FormData(form)
-  const date = String(values.get('date'))
-  const time = String(values.get('time'))
-  if (date < localDate() || !times.includes(time) || !validGuests(Number(values.get('guests')))) {
-    byId('reservation-status').textContent = w('날짜, 시간, 인원을 다시 확인하세요.','Check the date, time and number of guests.')
+  const invalid = invalidBookingStep(Math.min(bookingStep,2))
+  if (invalid >= 0) {
+    if (bookingStep !== invalid) {
+      bookingStep = invalid
+      renderBookingStep(true)
+      saveBooking()
+    }
+    byId('reservation-status').textContent = w('이 단계의 필수 항목을 확인해 주세요.','Check the required choices for this step.')
+    bookingForm().querySelector<HTMLInputElement>(`[data-step="${invalid}"] input:invalid`)?.reportValidity()
     return
   }
-  const fields = [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[name]')].flatMap(field => {
-    const value = field instanceof HTMLSelectElement ? (field.value ? field.selectedOptions[0]?.textContent : '') : field.value
-    const label = field.labels?.[0]?.firstChild?.textContent ?? ''
-    return value ? [`<div><dt>${html(label)}</dt><dd>${html(value)}</dd></div>`] : []
-  })
-  showDialog(w('예약 체험이 완료되었습니다.','Reservation demo complete.'),`<p>${t(demo)}</p><dl>${fields.join('')}</dl><p>${html(byId('reservation-selection').textContent ?? '')}</p>`)
+  if (bookingStep < bookingSteps.length - 1) {
+    bookingStep++
+    saveBooking()
+    renderBookingStep(true)
+    return
+  }
+  showDialog(w('예약 체험이 완료되었습니다.','Reservation demo complete.'),`<p>${t(demo)}</p>${bookingSummary()}`)
 }
 
 function closeNav() {
@@ -237,9 +330,13 @@ window.addEventListener('pageshow',event => {
     renderOrder()
   }
   if (page === 'reservation') {
-    const field = byId<HTMLFormElement>('reservation-form').querySelector<HTMLInputElement>('[name="guests"]')!
-    if (Number(field.value) === previousGuests) field.value = String(guests)
-    renderReservationSelection()
+    if (Number(bookingField('guests').value) === previousGuests && guests !== previousGuests) {
+      bookingField('guests').value = String(guests)
+      saveBooking()
+    }
+    renderBookingOptions()
+    renderOrder()
+    renderBookingStep()
   }
 })
 function usePlaceholder(image: HTMLImageElement) {
@@ -283,13 +380,17 @@ app.addEventListener('keydown',event => {
 app.addEventListener('submit',event => {
   if (event.target instanceof HTMLFormElement && event.target.id === 'reservation-form') {
     event.preventDefault()
-    submitReservation(event.target)
+    submitReservation()
   }
 })
 app.addEventListener('input',event => {
   const target = event.target
   if (target instanceof HTMLInputElement && target.id === 'menu-search') { query = target.value; renderMenu() }
   if (target instanceof HTMLInputElement && target.id === 'guest-count') { guests = target.valueAsNumber; saveEstimate(); renderOrder() }
+  if (target instanceof HTMLElement && target.closest('#reservation-form')) {
+    saveBooking()
+    if ((target as HTMLInputElement).name === 'guests') renderOrder()
+  }
   if (target instanceof HTMLSelectElement && target.id === 'sauce-select') renderSauce()
 })
 app.addEventListener('click',event => {
@@ -306,6 +407,7 @@ app.addEventListener('click',event => {
   switch (action) {
     case 'lang':
       if (index !== lang) {
+        if (page === 'reservation') saveBooking()
         lang = index ? 1 : 0
         write('localStorage','hwaro-lang',lang ? 'en' : 'ko')
         view = views(lang)
@@ -328,21 +430,35 @@ app.addEventListener('click',event => {
       if (item) itemDetail(item)
       break
     }
+    case 'booking-add': {
+      const field = byId<HTMLSelectElement>('booking-menu')
+      if (field.value) changeOrder(field.value,1)
+      break
+    }
+    case 'booking-back': bookingStep--; saveBooking(); renderBookingStep(true); break
     case 'estimate-add': changeOrder(byId<HTMLSelectElement>('estimate-menu').value,1); break
     case 'add':
       changeOrder(id,1)
       if (dialog().open) byId('detail-feedback').textContent = view.w('계산기에 추가했습니다.','Added to your estimate.')
-      else if (!target.isConnected) byId('order-lines').querySelector<HTMLElement>(`[data-action="add"][data-id="${id}"]`)?.focus({preventScroll:true})
+      else if (!target.isConnected) byId('order-lines')?.querySelector<HTMLElement>(`[data-action="add"][data-id="${id}"]`)?.focus({preventScroll:true})
       break
     case 'minus': changeOrder(id,-1); restoreControl(action,id); break
-    case 'remove': order.delete(id); saveEstimate(); renderOrder(); byId('estimate-menu').focus({preventScroll:true}); break
+    case 'remove': order.delete(id); saveEstimate(); renderOrder(); (byId('estimate-menu') ?? byId('booking-menu')).focus({preventScroll:true}); break
     case 'recommend':
       for (const item of menu.filter(item => item.recommended && item.id !== 'triple')) order.set(item.id,Math.min(99,(order.get(item.id) ?? 0)+1))
       saveEstimate()
       renderOrder()
       break
     case 'order-reset': order.clear(); saveEstimate(); renderOrder(); break
-    case 'transfer': location.assign(pageUrl('reservation')); break
+    case 'transfer': {
+      if (validGuests(guests)) {
+        const draft = readBooking()
+        draft.fields.guests = String(guests)
+        write('sessionStorage',bookingKey,JSON.stringify(draft))
+      }
+      location.assign(pageUrl('reservation'))
+      break
+    }
     case 'animal': animal = index; cutIndex = cuts.findIndex(cut => cut.animal === animal); renderCut(); restoreControl(action,id); break
     case 'cut': cutIndex = index; renderCut(); restoreControl(action,id); break
     case 'founder': founderDetail(index); break

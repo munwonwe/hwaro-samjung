@@ -1,8 +1,8 @@
-import { menu } from './data'
+import { menu, menuCategory } from './data'
 
 export function filterMenu(category: number, query: string, mode: string, favorites: ReadonlySet<string>) {
   const search = query.trim().toLocaleLowerCase()
-  return menu.filter(item => (!category || item.category === category)
+  return menu.filter(item => (!category || item.category === category || (category === menuCategory.signature && item.signature))
     && item.name.some(name => name.toLocaleLowerCase().includes(search))
     && (mode !== 'recommended' || item.recommended)
     && (mode !== 'favorites' || favorites.has(item.id)))

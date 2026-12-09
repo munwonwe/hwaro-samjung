@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {menu} from '../src/data'
+import {menu, menuCategory, pairings} from '../src/data'
 import {readEstimate} from '../src/estimate-state'
 import {calculate, filterMenu, formatWon, localDate, validGuests} from '../src/model'
 
@@ -7,11 +7,17 @@ describe('menu and estimate', () => {
   it('defines 27 uniquely identified menu items with positive prices', () => {
     expect(menu).toHaveLength(27)
     expect(new Set(menu.map(item => item.id)).size).toBe(27)
-    expect(menu.every(item => item.price > 0)).toBe(true)
+    expect(menu.every(item => item.price > 0 && item.image)).toBe(true)
+    expect(new Set(menu.map(item => item.image)).size).toBe(menu.length)
+    expect(new Set(menu.map(item => item.description[0])).size).toBe(menu.length)
+    const ids = new Set(menu.map(item => item.id))
+    expect(Object.values(pairings).every(({side,drink}) => ids.has(side) && ids.has(drink))).toBe(true)
   })
   it('combines category, bilingual query and favorites', () => {
-    expect(filterMenu(1,' Pork Belly ','favorites',new Set(['belly'])).map(item => item.id)).toEqual(['belly'])
-    expect(filterMenu(2,'꽃삼겹','all',new Set())).toEqual([])
+    expect(filterMenu(menuCategory.pork,' Pork Belly ','favorites',new Set(['belly'])).map(item => item.id)).toEqual(['belly'])
+    expect(filterMenu(menuCategory.sets,'꽃삼겹','all',new Set())).toEqual([])
+    expect(filterMenu(menuCategory.signature,'triple','all',new Set()).map(item => item.id)).toEqual(['triple'])
+    expect(filterMenu(menuCategory.sets,'triple','all',new Set()).map(item => item.id)).toEqual(['triple'])
     expect(filterMenu(0,'꽃삼겹','recommended',new Set()).map(item => item.id)).toEqual(['belly'])
   })
   it('calculates the requested 49,000 won estimate and per-guest amount', () => {
